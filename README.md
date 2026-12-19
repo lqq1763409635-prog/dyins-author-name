@@ -15,7 +15,7 @@
 
 ## 下载
 
-仓库根目录的 `DYAuthorName.dylib` 是已编译的成品（arm64，未签名），可直接下载后与 DYins 一起注入。
+仓库根目录的 `DYAuthorName.dylib` 是已编译的成品（arm64，未签名）。
 
 ## 作者信息从哪来
 

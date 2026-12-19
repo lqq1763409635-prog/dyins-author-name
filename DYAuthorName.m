@@ -119,6 +119,59 @@ static NSString *DYANIDValue(id obj, NSArray<NSString *> *keys) {
     return v.length ? v : nil;
 }
 
+static BOOL DYANIsPureNumericID(NSString *v) {
+    if (!v.length) return NO;
+    return [v rangeOfCharacterFromSet:
+            [[NSCharacterSet decimalDigitCharacterSet] invertedSet]].location == NSNotFound;
+}
+
+// 在两个候选抖音号里挑更好的：带字母/下划线等的主页抖音号优先于纯数字内部号；
+// 两者同类时保留先到的（来源优先级不变）。纯数字抖音号本身仍可被选中。
+static NSString *DYANPickBetterID(NSString *current, NSString *candidate) {
+    if (!candidate.length) return current;
+    if (candidate.length >= 15 && DYANIsPureNumericID(candidate)) return current;
+    if (!current.length) return candidate;
+    if (DYANIsPureNumericID(current) && !DYANIsPureNumericID(candidate)) return candidate;
+    return current;
+}
+
+// 从一个作者对象（AWEUserModel 或 JSON author 字典）里取主页显示的抖音号。
+// 字段证据：主页抖音号在 customID / unique_id（SkyTok 注释称 AWEUserModel.customID
+// 存 @handle；抖音接口 unique_id 是公开抖音号，未设自定义号时等于 short_id）；
+// shortID/short_id、uid 是纯数字内部号，只作兜底。
+// 关键：不能「第一个非空就返回」——customID 为空时 uniqueIDForShow/shortID 的纯数字
+// 会抢先，英文+数字抖音号就被存成内部数字号。所以先扫全部主页号字段，
+// 有带字母的先用带字母的，全是纯数字时才按字段顺序取（此时纯数字就是抖音号本身）。
+static NSString *DYANBestIDFromObject(id obj) {
+    if (!obj) return nil;
+    NSArray<NSString *> *handleKeys = @[@"customID", @"uniqueIDForShow",
+                                        @"uniqueID", @"uniqueId", @"unique_id",
+                                        @"displayId", @"displayID",
+                                        @"douyinID", @"douyin_id", @"douyinId"];
+    NSString *numericHandle = nil;
+    for (NSString *key in handleKeys) {
+        NSString *v = DYANIDValue(obj, @[key]);
+        if (!v || (v.length >= 15 && DYANIsPureNumericID(v))) continue;
+        if (!DYANIsPureNumericID(v)) return v;
+        if (!numericHandle) numericHandle = v;
+    }
+    if (numericHandle) return numericHandle;
+    for (NSString *key in @[@"shortID", @"shortId", @"short_id",
+                            @"uid", @"author_id", @"user_id", @"id"]) {
+        NSString *v = DYANIDValue(obj, @[key]);
+        if (v && !(v.length >= 15 && DYANIsPureNumericID(v))) return v;
+    }
+    return nil;
+}
+
+static NSString *DYANNormalizedNickname(NSString *name) {
+    if (!name.length) return nil;
+    NSString *n = [name stringByTrimmingCharactersInSet:
+                   [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    while ([n hasPrefix:@"@"]) n = [n substringFromIndex:1];
+    return n.length ? n : nil;
+}
+
 static NSDate *DYANDateValue(id obj, NSArray<NSString *> *keys) {
     for (NSString *key in keys) {
         id v = DYANSafeValue(obj, key);
@@ -159,12 +212,7 @@ static NSDictionary *DYANInfoFromAwemeObject(id aweme) {
     NSString *nickname = DYANStringValue(author, @[@"nickname", @"nickName", @"nick_name",
                                                    @"name", @"author_name", @"user_name",
                                                    @"username"]);
-    // 截图里的抖音号是纯数字，优先 short_id / unique_id
-    NSString *douyinID = DYANIDValue(author, @[@"customID", @"uniqueIDForShow", @"displayId", @"displayID", @"douyinID",
-                                                   @"unique_id", @"uniqueID", @"uniqueId",
-                                                   @"douyin_id", @"douyinId",
-                                                   @"short_id", @"shortID", @"shortId",
-                                                   @"uid", @"author_id", @"user_id", @"id"]);
+    NSString *douyinID = DYANBestIDFromObject(author);
     NSDate *publishDate = DYANDateValue(aweme, @[@"create_time", @"createTime",
                                                  @"publish_time", @"publishTime",
                                                  @"create_time_str", @"publish_date",
@@ -172,15 +220,8 @@ static NSDictionary *DYANInfoFromAwemeObject(id aweme) {
     if (!nickname) {
         nickname = DYANStringValue(aweme, @[@"author_name", @"nickname", @"nick_name"]);
     }
-    if (!douyinID) {
-        douyinID = DYANStringValue(aweme, @[@"douyin_id", @"unique_id", @"short_id",
-                                            @"author_id"]);
-    }
-    if (douyinID.length >= 15 &&
-        [douyinID rangeOfCharacterFromSet:
-         [[NSCharacterSet decimalDigitCharacterSet] invertedSet]].location == NSNotFound) {
-        douyinID = nil; // 15 位纯数字是作品 ID，不是抖音号
-    }
+    // 作品层也可能带抖音号字段；纯数字内部号不能挡住带字母的主页抖音号
+    douyinID = DYANPickBetterID(douyinID, DYANBestIDFromObject(aweme));
     if (!nickname && !douyinID) return nil;
     NSMutableDictionary *info = [NSMutableDictionary dictionary];
     if (nickname) info[@"nickname"] = nickname;
@@ -370,7 +411,11 @@ static void DYANCacheAweme(id aweme, NSDictionary *info) {
     if (!awemeID && urls.count == 0) return;
     dispatch_async(gInfoQueue, ^{
         if (info[@"nickname"] && info[@"douyinID"]) {
-            gInfoByNickname[info[@"nickname"]] = info;
+            // 已缓存带字母的主页抖音号时，不被后来的纯数字内部号覆盖
+            NSDictionary *old = gInfoByNickname[info[@"nickname"]];
+            if (!old || DYANPickBetterID(old[@"douyinID"], info[@"douyinID"]) == info[@"douyinID"]) {
+                gInfoByNickname[info[@"nickname"]] = info;
+            }
         }
         if (awemeID) gInfoByAwemeID[awemeID] = info;
         for (NSString *u in urls) {
@@ -450,12 +495,10 @@ static void DYANDeepExtract(id node, NSMutableDictionary *found, NSMutableArray 
             if (!v && [dict[@"author"] isKindOfClass:[NSString class]]) v = dict[@"author"];
             if (v) found[@"nickname"] = v;
         }
-        if (!found[@"douyinID"]) {
-            NSString *v = DYANIDValue(dict, @[@"customID", @"uniqueIDForShow", @"displayId", @"displayID", @"douyinID",
-                                                  @"unique_id", @"douyin_id", @"douyinId",
-                                                  @"short_id", @"author_id"]);
-            if (v && v.length < 15) found[@"douyinID"] = v;
-        }
+        // 先挖到的纯数字内部号不能挡住后面带字母的主页抖音号
+        NSString *betterID = DYANPickBetterID(found[@"douyinID"],
+                                              DYANBestIDFromObject(dict));
+        if (betterID) found[@"douyinID"] = betterID;
         if (!found[@"publishDate"]) {
             NSDate *d = DYANDateValue(dict, @[@"create_time", @"publish_time", @"publishTime",
                                               @"create_time_str", @"publish_date"]);
@@ -485,7 +528,10 @@ static void DYANHandleParseResponseData(NSData *data, NSString *source) {
             DYANSetBoundInfo(found, source);
             dispatch_async(gInfoQueue, ^{
                 if (found[@"nickname"] && found[@"douyinID"]) {
-                    gInfoByNickname[found[@"nickname"]] = found;
+                    NSDictionary *old = gInfoByNickname[found[@"nickname"]];
+                    if (!old || DYANPickBetterID(old[@"douyinID"], found[@"douyinID"]) == found[@"douyinID"]) {
+                        gInfoByNickname[found[@"nickname"]] = found;
+                    }
                 }
                 for (NSString *u in urls) {
                     NSString *path = DYANURLPathKey(u);
@@ -797,16 +843,18 @@ static NSString *DYANDumpIDCandidates(id user) {
 static NSString *DYANIDFromRegistry(NSString *nickname) {
     NSArray *models = nil;
     @synchronized (gUserModels) { models = gUserModels.allObjects; }
+    NSString *target = DYANNormalizedNickname(nickname);
+    NSString *best = nil;
     for (id user in models) {
-        NSString *n = DYANStringValue(user, @[@"nickname", @"nickName"]);
-        if (![n isEqualToString:nickname]) continue;
-        NSString *foundID = DYANIDValue(user, @[@"customID", @"uniqueIDForShow", @"displayId", @"displayID", @"douyinID",
-                                                    @"unique_id", @"uniqueID", @"uniqueId",
-                                                    @"douyin_id", @"douyinId",
-                                                    @"short_id", @"shortID", @"shortId", @"uid"]);
-        if (foundID && foundID.length < 15) return foundID;
+        NSString *n = DYANNormalizedNickname(
+            DYANStringValue(user, @[@"nickname", @"nickName"]));
+        if (![n isEqualToString:target]) continue;
+        // 同昵称可能有多个模型（信息流的半成品模型只有纯数字内部号，
+        // 主页/完整模型才有带字母的抖音号），扫完再挑，不能第一个就返回
+        best = DYANPickBetterID(best, DYANBestIDFromObject(user));
+        if (best && !DYANIsPureNumericID(best)) break;
     }
-    return nil;
+    return best;
 }
 
 static NSString *DYANIDFromPageCandidates(NSString *nickname) {
@@ -829,20 +877,34 @@ static NSString *DYANIDFromPageCandidates(NSString *nickname) {
             }
         }
     }
+    NSString *best = nil;
     for (NSDictionary *c in candidates) {
         NSDictionary *ci = c[@"info"];
-        if ([ci[@"nickname"] isEqualToString:nickname] && ci[@"douyinID"]) {
-            return ci[@"douyinID"];
+        if ([DYANNormalizedNickname(ci[@"nickname"])
+             isEqualToString:DYANNormalizedNickname(nickname)]) {
+            best = DYANPickBetterID(best, ci[@"douyinID"]);
+            if (best && !DYANIsPureNumericID(best)) break;
         }
     }
-    return nil;
+    return best;
 }
 
 static void DYANPollPanel(void) {
     NSDictionary *info = DYANInfoFromPanel();
-    if (info && !info[@"douyinID"]) {
-        NSString *foundID = DYANIDFromRegistry(info[@"nickname"]) ?:
-                            DYANIDFromPageCandidates(info[@"nickname"]);
+    if (info) {
+        // 登记表和页面候选都查，带字母的主页抖音号优先于纯数字内部号
+        NSString *foundID = DYANPickBetterID(
+            DYANIDFromRegistry(info[@"nickname"]),
+            DYANIDFromPageCandidates(info[@"nickname"]));
+        // 上一轮已找到带字母的抖音号时，这一轮没找到/只找到纯数字也不能把它冲掉
+        __block NSString *previousID = nil;
+        dispatch_sync(gInfoQueue, ^{
+            if ([gPanelInfo[@"nickname"] isEqualToString:info[@"nickname"]] &&
+                [gPanelInfo[@"publishDate"] isEqualToDate:info[@"publishDate"]]) {
+                previousID = gPanelInfo[@"douyinID"];
+            }
+        });
+        foundID = DYANPickBetterID(previousID, foundID);
         if (foundID) {
             NSMutableDictionary *m = [info mutableCopy];
             m[@"douyinID"] = foundID;
@@ -866,82 +928,45 @@ static void DYANPollPanel(void) {
 
 static NSDictionary *DYANCurrentInfo(void) {
     __block NSDictionary *info = DYANInfoFromPanel();
-    if (!info) {
+    __block NSDictionary *storedPanel = nil;
+    dispatch_sync(gInfoQueue, ^{
+        if (gPanelInfo && [[NSDate date] timeIntervalSinceDate:gPanelInfoAt] < 900) {
+            storedPanel = gPanelInfo;
+        }
+    });
+    if (!info) info = storedPanel;
+    if (info) {
+        // 面板只有昵称和发布时间，抖音号按昵称从各来源补。
+        // 所有来源都收集候选再挑：带字母的主页抖音号优先于纯数字内部号，
+        // 不能让缓存/登记表里先到的纯数字挡住后面的英文+数字抖音号。
+        NSString *nickname = info[@"nickname"];
+        __block NSString *foundID = info[@"douyinID"];
+        if ([storedPanel[@"nickname"] isEqualToString:nickname] &&
+            [storedPanel[@"publishDate"] isEqualToDate:info[@"publishDate"]]) {
+            // 面板阶段提前找好的抖音号，保存时实时读面板不能把它丢掉
+            foundID = DYANPickBetterID(foundID, storedPanel[@"douyinID"]);
+        }
         dispatch_sync(gInfoQueue, ^{
-            if (gPanelInfo && [[NSDate date] timeIntervalSinceDate:gPanelInfoAt] < 900) {
-                info = gPanelInfo;
+            foundID = DYANPickBetterID(foundID, gInfoByNickname[nickname][@"douyinID"]);
+            if ([gBoundInfo[@"nickname"] isEqualToString:nickname]) {
+                foundID = DYANPickBetterID(foundID, gBoundInfo[@"douyinID"]);
+            }
+            if ([gPendingInfo[@"nickname"] isEqualToString:nickname]) {
+                foundID = DYANPickBetterID(foundID, gPendingInfo[@"douyinID"]);
+            }
+            if ([gLatestInfo[@"nickname"] isEqualToString:nickname]) {
+                foundID = DYANPickBetterID(foundID, gLatestInfo[@"douyinID"]);
             }
         });
-    }
-    if (info) {
-        // 面板只有昵称和发布时间，抖音号按昵称从各来源补
-        if (!info[@"douyinID"]) {
-            NSString *nickname = info[@"nickname"];
-            __block NSString *foundID = nil;
-            dispatch_sync(gInfoQueue, ^{
-                foundID = gInfoByNickname[nickname][@"douyinID"];
-                if (!foundID && [gBoundInfo[@"nickname"] isEqualToString:nickname]) {
-                    foundID = gBoundInfo[@"douyinID"];
-                }
-                if (!foundID && [gPendingInfo[@"nickname"] isEqualToString:nickname]) {
-                    foundID = gPendingInfo[@"douyinID"];
-                }
-                if (!foundID && [gLatestInfo[@"nickname"] isEqualToString:nickname]) {
-                    foundID = gLatestInfo[@"douyinID"];
-                }
-            });
-            if (!foundID) {
-                // 见过的作者模型里找同昵称的，读它现在的抖音号字段
-                NSArray *models = nil;
-                @synchronized (gUserModels) { models = gUserModels.allObjects; }
-                for (id user in models) {
-                    NSString *n = DYANStringValue(user, @[@"nickname", @"nickName"]);
-                    if (![n isEqualToString:nickname]) continue;
-                    foundID = DYANIDValue(user, @[@"customID", @"uniqueIDForShow", @"displayId", @"displayID", @"douyinID",
-                                                      @"unique_id", @"uniqueID", @"uniqueId",
-                                                      @"douyin_id", @"douyinId",
-                                                      @"short_id", @"shortID", @"shortId", @"uid"]);
-                    if (foundID && foundID.length < 15) break;
-                    foundID = nil;
-                }
-                NSLog(@"%@ 作者模型登记 %lu 个，按昵称找抖音号: %@",
-                      kLogPrefix, (unsigned long)models.count, foundID ?: @"没找到");
-            }
-            if (!foundID && [NSThread isMainThread]) {
-                NSMutableArray *candidates = [NSMutableArray array];
-                NSInteger budget = 6000;
-                NSInteger order = 0;
-                for (UIWindow *window in [UIApplication sharedApplication].windows) {
-                    if (window.hidden) continue;
-                    DYANCollectCandidatesFromView(window, candidates, &budget, &order);
-                    NSMutableArray *vcs = [NSMutableArray array];
-                    DYANCollectViewControllers(window.rootViewController, vcs, 0);
-                    for (UIViewController *vc in vcs) {
-                        for (NSString *key in @[@"currentVisibleAwemeModel",
-                                                @"currentAwemeModel", @"currentAweme",
-                                                @"awemeModel"]) {
-                            if (![vc respondsToSelector:NSSelectorFromString(key)]) continue;
-                            NSDictionary *ci = DYANInfoFromAwemeObject(DYANSafeValue(vc, key));
-                            if (ci) [candidates addObject:@{@"info": ci}];
-                            break;
-                        }
-                    }
-                }
-                for (NSDictionary *c in candidates) {
-                    NSDictionary *ci = c[@"info"];
-                    if ([ci[@"nickname"] isEqualToString:nickname] && ci[@"douyinID"]) {
-                        foundID = ci[@"douyinID"];
-                        break;
-                    }
-                }
-                NSLog(@"%@ 页面候选 %lu 个，按昵称找抖音号: %@",
-                      kLogPrefix, (unsigned long)candidates.count, foundID ?: @"没找到");
-            }
-            if (foundID) {
-                NSMutableDictionary *m = [info mutableCopy];
-                m[@"douyinID"] = foundID;
-                info = m;
-            }
+        foundID = DYANPickBetterID(foundID, DYANIDFromRegistry(nickname));
+        if ([NSThread isMainThread]) {
+            foundID = DYANPickBetterID(foundID, DYANIDFromPageCandidates(nickname));
+        }
+        NSLog(@"%@ 按昵称找抖音号: %@", kLogPrefix, foundID ?: @"没找到");
+        if (foundID) {
+            NSMutableDictionary *m = [info mutableCopy];
+            m[@"douyinID"] = foundID;
+            info = m;
         }
         dispatch_async(gInfoQueue, ^{ gPanelInfo = nil; gPanelInfoAt = nil; });
         NSLog(@"%@ 使用面板作者: %@ 抖音号=%@", kLogPrefix, info[@"nickname"], info[@"douyinID"]);
@@ -960,15 +985,19 @@ static NSDictionary *DYANCurrentInfo(void) {
     if (info) {
         // 解析面板不显示抖音号、接口数据里也可能没有：用抖音信息流数据里
         // 同昵称作者的抖音号补上（昵称+发布时间都对上才补，避免同名误补）
-        if (!info[@"douyinID"] && info[@"nickname"]) {
+        if (info[@"nickname"]) {
             __block NSDictionary *known = nil;
             dispatch_sync(gInfoQueue, ^{ known = gInfoByNickname[info[@"nickname"]]; });
             NSDate *d1 = info[@"publishDate"], *d2 = known[@"publishDate"];
             if (known && (!d1 || !d2 || fabs([d1 timeIntervalSinceDate:d2]) < 120)) {
-                NSMutableDictionary *m = [info mutableCopy];
-                m[@"douyinID"] = known[@"douyinID"];
-                info = m;
-                NSLog(@"%@ 已补抖音号: %@", kLogPrefix, known[@"douyinID"]);
+                NSString *better = DYANPickBetterID(info[@"douyinID"], known[@"douyinID"]);
+                better = DYANPickBetterID(better, DYANIDFromRegistry(info[@"nickname"]));
+                if (better && ![better isEqualToString:info[@"douyinID"]]) {
+                    NSMutableDictionary *m = [info mutableCopy];
+                    m[@"douyinID"] = better;
+                    info = m;
+                    NSLog(@"%@ 已补抖音号: %@", kLogPrefix, better);
+                }
             }
         }
         NSLog(@"%@ 使用绑定作者(%@): %@", kLogPrefix, info[@"source"], info[@"nickname"]);

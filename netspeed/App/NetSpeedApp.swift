@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var activity: Activity<NetSpeedAttributes>?
     @State private var timer: Timer?
     @State private var keepAliveOn = true
+    @State private var diagText = ""
     private let monitor = SpeedMonitor()
 
     var body: some View {
@@ -72,6 +73,14 @@ struct ContentView: View {
                 }
 
             Text("后台保活靠静音音频让系统不冻结 App，会费一点电。")
+
+            if !diagText.isEmpty {
+                Text(diagText)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+            }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -96,14 +105,25 @@ struct ContentView: View {
     }
 
     private func startActivity() {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let info = ActivityAuthorizationInfo()
+        diagText = "实时活动权限: \(info.areActivitiesEnabled ? "开" : "关")"
+        guard info.areActivitiesEnabled else { return }
+        // End any stale activities from previous installs/runs first.
+        for old in Activity<NetSpeedAttributes>.activities {
+            Task { await old.end(nil, dismissalPolicy: .immediate) }
+        }
         let attributes = NetSpeedAttributes(title: "实时网速")
         let state = NetSpeedAttributes.ContentState(downText: downText, upText: upText)
-        activity = try? Activity.request(
-            attributes: attributes,
-            content: .init(state: state, staleDate: nil),
-            pushType: nil
-        )
+        do {
+            activity = try Activity.request(
+                attributes: attributes,
+                content: .init(state: state, staleDate: nil),
+                pushType: nil
+            )
+            diagText += "\n活动已创建: \(activity?.id ?? "无") 状态: \(String(describing: activity?.activityState))"
+        } catch {
+            diagText += "\n创建失败: \(error.localizedDescription)"
+        }
         if keepAliveOn { KeepAlive.shared.start() }
     }
 

@@ -117,7 +117,7 @@ struct ContentView: View {
         do {
             activity = try Activity.request(
                 attributes: attributes,
-                content: .init(state: state, staleDate: nil),
+                content: .init(state: state, staleDate: nil, relevanceScore: 100),
                 pushType: nil
             )
             diagText += "\n活动已创建: \(activity?.id ?? "无") 状态: \(String(describing: activity?.activityState))"
@@ -130,7 +130,7 @@ struct ContentView: View {
     private func updateActivity() {
         guard let activity else { return }
         let state = NetSpeedAttributes.ContentState(downText: downText, upText: upText)
-        Task { await activity.update(.init(state: state, staleDate: nil)) }
+        Task { await activity.update(.init(state: state, staleDate: nil, relevanceScore: 100)) }
     }
 
     private func stopActivity() {

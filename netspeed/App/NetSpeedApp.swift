@@ -54,12 +54,12 @@ struct ContentView: View {
                 .opacity(0.01)
 
             if activity == nil {
-                Button("一键开启并隐藏（灵动岛 + 小窗保活）") {
+                Button("一键开启（灵动岛 + 保活）") {
                     startActivity()
                     // Delay PiP so the island settles first; PiP starting
                     // immediately suppresses the Live Activity presentation.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                        PiPManager.shared.start()
+                        KeepAlive.shared.start()
                     }
                 }
                 .buttonStyle(.borderedProminent)

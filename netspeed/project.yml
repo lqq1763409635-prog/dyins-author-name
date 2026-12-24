@@ -1,0 +1,44 @@
+name: NetSpeed
+options:
+  bundleIdPrefix: com.shenjianxin
+  deploymentTarget:
+    iOS: "16.2"
+targets:
+  NetSpeed:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    dependencies:
+      - target: NetSpeedWidget
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: 实时网速
+        NSSupportsLiveActivities: true
+        UILaunchStoryboardName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shenjianxin.netspeed
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+  NetSpeedWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Shared
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: 实时网速
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shenjianxin.netspeed.widget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"

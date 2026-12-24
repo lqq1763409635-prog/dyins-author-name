@@ -1,5 +1,6 @@
 import SwiftUI
 import ActivityKit
+import UIKit
 
 @main
 struct NetSpeedApp: App {
@@ -39,12 +40,26 @@ struct ContentView: View {
                     .monospacedDigit()
             }
 
+            PiPSourceView()
+                .frame(width: 180, height: 64)
+                .opacity(0.01)
+
             if activity == nil {
-                Button("开始灵动岛显示") { startActivity() }
+                Button("一键开启（灵动岛 + 小窗保活）") {
+                    startActivity()
+                    PiPManager.shared.start()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+
+                Button("只开灵动岛") { startActivity() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             } else {
-                Button("停止灵动岛显示", role: .destructive) { stopActivity() }
+                Button("全部停止", role: .destructive) {
+                    stopActivity()
+                    PiPManager.shared.stop()
+                }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
             }
@@ -75,6 +90,7 @@ struct ContentView: View {
             downText = SpeedMonitor.format(s.down)
             upText = SpeedMonitor.format(s.up)
             updateActivity()
+            PiPManager.shared.update(down: downText, up: upText)
         }
         RunLoop.main.add(timer!, forMode: .common)
     }
@@ -103,5 +119,19 @@ struct ContentView: View {
         Task { await activity.end(.init(state: state, staleDate: nil), dismissalPolicy: .immediate) }
         self.activity = nil
         KeepAlive.shared.stop()
+    }
+}
+
+
+/// Invisible anchor view the PiP VideoCall content source attaches to.
+struct PiPSourceView: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        PiPManager.shared.sourceView = view
+        return view
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {
+        PiPManager.shared.sourceView = uiView
     }
 }

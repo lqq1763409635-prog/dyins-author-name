@@ -40,7 +40,8 @@ struct NetSpeedLiveActivity: Widget {
                         .foregroundStyle(.secondary)
                 }
             } compactLeading: {
-                EmptyView()
+                Image(systemName: "gauge.with.needle")
+                    .font(.caption2)
             } compactTrailing: {
                 Text(context.state.downText)
                     .font(.caption2)

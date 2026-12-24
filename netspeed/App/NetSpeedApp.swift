@@ -21,6 +21,7 @@ struct ContentView: View {
     @State private var lastSentDown = ""
     @State private var lastSentUp = ""
     @State private var tickCount = 0
+    @Environment(\.scenePhase) private var scenePhase
     private let monitor = SpeedMonitor()
 
     var body: some View {
@@ -99,7 +100,19 @@ struct ContentView: View {
         }
         .padding()
         .onAppear { startTimer() }
-        .onDisappear { timer?.invalidate() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                // After lock/unlock the timer may be dead and the activity
+                // reference stale: reattach and restart sampling.
+                if activity == nil {
+                    activity = Activity<NetSpeedAttributes>.activities.first
+                }
+                startTimer()
+                lastSentDown = ""
+                lastSentUp = ""
+                updateActivity()
+            }
+        }
     }
 
     private func startTimer() {

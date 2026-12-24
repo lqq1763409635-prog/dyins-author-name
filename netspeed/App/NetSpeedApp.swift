@@ -18,6 +18,9 @@ struct ContentView: View {
     @State private var timer: Timer?
     @State private var keepAliveOn = UserDefaults.standard.object(forKey: "keepAliveOn") as? Bool ?? true
     @State private var diagText = ""
+    @State private var lastSentDown = ""
+    @State private var lastSentUp = ""
+    @State private var tickCount = 0
     private let monitor = SpeedMonitor()
 
     var body: some View {
@@ -117,7 +120,7 @@ struct ContentView: View {
                 content: .init(state: state, staleDate: nil),
                 pushType: nil
             )
-            diagText += "\n活动已创建"
+            diagText += "\n活动已创建，当前活动数: \(Activity<NetSpeedAttributes>.activities.count)"
         } catch {
             diagText += "\n创建失败: \(error.localizedDescription)"
         }
@@ -126,6 +129,12 @@ struct ContentView: View {
 
     private func updateActivity() {
         guard let activity else { return }
+        tickCount += 1
+        // Throttle: at most one update every 2 seconds, and only when changed.
+        guard tickCount % 2 == 0 else { return }
+        guard downText != lastSentDown || upText != lastSentUp else { return }
+        lastSentDown = downText
+        lastSentUp = upText
         let state = NetSpeedAttributes.ContentState(downText: downText, upText: upText)
         Task { await activity.update(.init(state: state, staleDate: nil)) }
     }

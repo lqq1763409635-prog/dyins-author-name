@@ -1,0 +1,26 @@
+workflows:
+  netspeed-ios:
+    name: NetSpeed IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+      - name: Generate project
+        script: cd netspeed && xcodegen generate
+      - name: Build unsigned app
+        script: |
+          xcodebuild -project netspeed/NetSpeed.xcodeproj -scheme NetSpeed \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath netspeed/build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package IPA
+        script: |
+          mkdir -p Payload
+          cp -R netspeed/build/Build/Products/Release-iphoneos/NetSpeed.app Payload/
+          zip -r NetSpeed.ipa Payload
+    artifacts:
+      - NetSpeed.ipa

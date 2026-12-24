@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var upText = "0 B/s"
     @State private var activity: Activity<NetSpeedAttributes>?
     @State private var timer: Timer?
+    @State private var keepAliveOn = true
     private let monitor = SpeedMonitor()
 
     var body: some View {
@@ -48,7 +49,14 @@ struct ContentView: View {
                     .controlSize(.large)
             }
 
-            Text("切到后台久了系统可能降低灵动岛刷新频率，点开 App 即可恢复。")
+            Toggle("后台保活（切后台也一直刷新）", isOn: $keepAliveOn)
+                .padding(.horizontal)
+                .onChange(of: keepAliveOn) { on in
+                    if on && activity != nil { KeepAlive.shared.start() }
+                    if !on { KeepAlive.shared.stop() }
+                }
+
+            Text("后台保活靠静音音频让系统不冻结 App，会费一点电。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -62,12 +70,13 @@ struct ContentView: View {
     private func startTimer() {
         timer?.invalidate()
         _ = monitor.sample()
-        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { _ in
+        timer = Timer(timeInterval: 1.0, repeats: true) { _ in
             let s = monitor.sample()
             downText = SpeedMonitor.format(s.down)
             upText = SpeedMonitor.format(s.up)
             updateActivity()
         }
+        RunLoop.main.add(timer!, forMode: .common)
     }
 
     private func startActivity() {
@@ -79,6 +88,7 @@ struct ContentView: View {
             content: .init(state: state, staleDate: nil),
             pushType: nil
         )
+        if keepAliveOn { KeepAlive.shared.start() }
     }
 
     private func updateActivity() {
@@ -92,5 +102,6 @@ struct ContentView: View {
         let state = NetSpeedAttributes.ContentState(downText: downText, upText: upText)
         Task { await activity.end(.init(state: state, staleDate: nil), dismissalPolicy: .immediate) }
         self.activity = nil
+        KeepAlive.shared.stop()
     }
 }

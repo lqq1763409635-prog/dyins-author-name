@@ -22,5 +22,6 @@ workflows:
           mkdir -p Payload
           cp -R netspeed/build/Build/Products/Release-iphoneos/NetSpeed.app Payload/
           zip -r NetSpeed.ipa Payload
+          zip NetSpeed-download.zip NetSpeed.ipa
     artifacts:
-      - NetSpeed.ipa
+      - NetSpeed-download.zip

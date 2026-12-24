@@ -28,6 +28,10 @@ struct ContentView: View {
             Text("实时网速")
                 .font(.title2.bold())
 
+            Text("版本 \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
             VStack(spacing: 6) {
                 Text("↓ 下载")
                     .foregroundStyle(.secondary)

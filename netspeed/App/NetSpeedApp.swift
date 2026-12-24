@@ -72,11 +72,10 @@ struct ContentView: View {
                     .controlSize(.large)
             }
 
-            Toggle("后台保活（切后台也一直刷新）", isOn: $keepAliveOn)
+            Toggle("后台保活（已停用，靠小窗保活）", isOn: $keepAliveOn)
                 .padding(.horizontal)
                 .onChange(of: keepAliveOn) { on in
                     UserDefaults.standard.set(on, forKey: "keepAliveOn")
-                    if on && activity != nil { KeepAlive.shared.start() }
                     if !on { KeepAlive.shared.stop() }
                 }
 
@@ -128,7 +127,6 @@ struct ContentView: View {
         } catch {
             diagText += "\n创建失败: \(error.localizedDescription)"
         }
-        if keepAliveOn { KeepAlive.shared.start() }
     }
 
     private func updateActivity() {

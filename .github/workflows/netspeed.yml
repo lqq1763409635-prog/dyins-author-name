@@ -1,0 +1,43 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+    paths: ["netspeed/**", ".github/workflows/netspeed.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: cd netspeed && xcodegen generate
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project netspeed/NetSpeed.xcodeproj -scheme NetSpeed \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath netspeed/build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R netspeed/build/Build/Products/Release-iphoneos/NetSpeed.app Payload/
+          zip -r NetSpeed.ipa Payload
+          ls -lh NetSpeed.ipa
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetSpeed-ipa
+          path: NetSpeed.ipa
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "netspeed-${{ github.run_number }}" NetSpeed.ipa \
+            --title "实时网速 build ${{ github.run_number }}" \
+            --notes "未签名 IPA，自签安装。灵动岛实时网速。" || \
+          gh release upload "netspeed-${{ github.run_number }}" NetSpeed.ipa --clobber

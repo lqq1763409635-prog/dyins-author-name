@@ -108,10 +108,6 @@ struct ContentView: View {
         let info = ActivityAuthorizationInfo()
         diagText = "实时活动权限: \(info.areActivitiesEnabled ? "开" : "关")"
         guard info.areActivitiesEnabled else { return }
-        // End any stale activities from previous installs/runs first.
-        for old in Activity<NetSpeedAttributes>.activities {
-            Task { await old.end(nil, dismissalPolicy: .immediate) }
-        }
         let attributes = NetSpeedAttributes(title: "实时网速")
         let state = NetSpeedAttributes.ContentState(downText: downText, upText: upText)
         do {
@@ -120,7 +116,7 @@ struct ContentView: View {
                 content: .init(state: state, staleDate: nil),
                 pushType: nil
             )
-            diagText += "\n活动已创建: \(activity?.id ?? "无") 状态: \(String(describing: activity?.activityState))"
+            diagText += "\n活动已创建"
         } catch {
             diagText += "\n创建失败: \(error.localizedDescription)"
         }

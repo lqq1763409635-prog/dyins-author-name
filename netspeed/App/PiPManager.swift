@@ -34,8 +34,10 @@ final class PiPManager: NSObject, AVPictureInPictureControllerDelegate {
             // Hide PiP controls via the private controlsStyle (same trick
             // GlobalRefresh-PiP uses); harmless if unsupported.
             let styleSelector = NSSelectorFromString("setControlsStyle:")
-            if let controller, controller.responds(to: styleSelector) {
-                controller.perform(styleSelector, with: NSNumber(value: 2))
+            if let controller, controller.responds(to: styleSelector),
+               let method = class_getInstanceMethod(type(of: controller), styleSelector) {
+                typealias Setter = @convention(c) (AnyObject, Selector, Int) -> Void
+                unsafeBitCast(method_getImplementation(method), to: Setter.self)(controller, styleSelector, 2)
             }
             if #available(iOS 14.2, *) {
                 controller?.canStartPictureInPictureAutomaticallyFromInline = true

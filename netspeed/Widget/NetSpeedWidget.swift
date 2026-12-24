@@ -22,6 +22,8 @@ struct NetSpeedLiveActivity: Widget {
                     .monospacedDigit()
             }
             .padding()
+            .activityBackgroundTint(.black)
+            .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {

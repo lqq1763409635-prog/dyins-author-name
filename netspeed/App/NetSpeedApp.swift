@@ -134,6 +134,10 @@ struct ContentView: View {
         guard info.areActivitiesEnabled else { return }
         let attributes = NetSpeedAttributes(title: "实时网速")
         let state = NetSpeedAttributes.ContentState(downText: downText, upText: upText)
+        // End stale activities from earlier runs; too many can block the island.
+        for old in Activity<NetSpeedAttributes>.activities {
+            Task { await old.end(.init(state: state, staleDate: nil), dismissalPolicy: .immediate) }
+        }
         do {
             activity = try Activity.request(
                 attributes: attributes,

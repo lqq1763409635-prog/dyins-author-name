@@ -131,9 +131,6 @@ struct ContentView: View {
 
     private func updateActivity() {
         guard let activity else { return }
-        tickCount += 1
-        // Throttle: at most one update every 2 seconds, and only when changed.
-        guard tickCount % 2 == 0 else { return }
         guard downText != lastSentDown || upText != lastSentUp else { return }
         lastSentDown = downText
         lastSentUp = upText

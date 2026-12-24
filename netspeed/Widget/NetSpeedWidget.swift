@@ -14,7 +14,7 @@ struct NetSpeedLiveActivity: Widget {
         ActivityConfiguration(for: NetSpeedAttributes.self) { context in
             // Lock screen / banner
             HStack(spacing: 16) {
-                Label(context.state.downText, systemImage: "arrow.down")
+                Text(context.state.downText)
                     .font(.headline)
                     .monospacedDigit()
                 Label(context.state.upText, systemImage: "arrow.up")
@@ -25,7 +25,7 @@ struct NetSpeedLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(context.state.downText, systemImage: "arrow.down")
+                    Text(context.state.downText)
                         .font(.headline)
                         .monospacedDigit()
                 }
@@ -40,13 +40,15 @@ struct NetSpeedLiveActivity: Widget {
                         .foregroundStyle(.secondary)
                 }
             } compactLeading: {
-                Image(systemName: "arrow.down")
+                EmptyView()
             } compactTrailing: {
                 Text(context.state.downText)
                     .font(.caption2)
                     .monospacedDigit()
             } minimal: {
-                Image(systemName: "arrow.down")
+                Text(context.state.downText)
+                    .font(.caption2)
+                    .monospacedDigit()
             }
         }
     }

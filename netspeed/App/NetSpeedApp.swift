@@ -16,7 +16,7 @@ struct ContentView: View {
     @State private var upText = "0 B/s"
     @State private var activity: Activity<NetSpeedAttributes>?
     @State private var timer: Timer?
-    @State private var keepAliveOn = true
+    @State private var keepAliveOn = UserDefaults.standard.object(forKey: "keepAliveOn") as? Bool ?? true
     @State private var diagText = ""
     private let monitor = SpeedMonitor()
 
@@ -68,6 +68,7 @@ struct ContentView: View {
             Toggle("后台保活（切后台也一直刷新）", isOn: $keepAliveOn)
                 .padding(.horizontal)
                 .onChange(of: keepAliveOn) { on in
+                    UserDefaults.standard.set(on, forKey: "keepAliveOn")
                     if on && activity != nil { KeepAlive.shared.start() }
                     if !on { KeepAlive.shared.stop() }
                 }

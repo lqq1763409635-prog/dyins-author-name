@@ -17,6 +17,8 @@ targets:
       properties:
         CFBundleDisplayName: 实时网速
         CFBundleName: NetSpeed
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "2"
         NSSupportsLiveActivities: true
         UIBackgroundModes: [audio]
         UILaunchStoryboardName: ""
@@ -40,10 +42,12 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: 实时网速
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "2"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.shenjianxin.netspeed
+        PRODUCT_BUNDLE_IDENTIFIER: com.shenjianxin.netspeed.widget
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"

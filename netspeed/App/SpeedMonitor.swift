@@ -17,7 +17,7 @@ final class SpeedMonitor {
         var ptr: UnsafeMutablePointer<ifaddrs>? = first
         while let cur = ptr {
             let name = String(cString: cur.pointee.ifa_name)
-            if (name == "en0" || name.hasPrefix("pdp_ip")),
+            if (name == "en0" || name.hasPrefix("pdp_ip") || name.hasPrefix("utun")),
                cur.pointee.ifa_addr?.pointee.sa_family == UInt8(AF_LINK),
                let data = cur.pointee.ifa_data {
                 let stats = data.assumingMemoryBound(to: if_data.self).pointee

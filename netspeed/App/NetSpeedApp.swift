@@ -41,11 +41,11 @@ struct ContentView: View {
             }
 
             PiPSourceView()
-                .frame(width: 180, height: 64)
+                .frame(width: 100, height: 1)
                 .opacity(0.01)
 
             if activity == nil {
-                Button("一键开启（灵动岛 + 小窗保活）") {
+                Button("一键开启并隐藏（灵动岛 + 小窗保活）") {
                     startActivity()
                     PiPManager.shared.start()
                 }

@@ -9,7 +9,6 @@ final class PiPManager: NSObject, AVPictureInPictureControllerDelegate {
 
     private var controller: AVPictureInPictureController?
     private var contentController: AVPictureInPictureVideoCallViewController?
-    private var label: UILabel?
     weak var sourceView: UIView?
 
     var isActive: Bool { controller?.isPictureInPictureActive ?? false }
@@ -19,22 +18,10 @@ final class PiPManager: NSObject, AVPictureInPictureControllerDelegate {
               let sourceView else { return }
         if controller == nil {
             let content = AVPictureInPictureVideoCallViewController()
-            content.preferredContentSize = CGSize(width: 180, height: 64)
-            content.view.backgroundColor = UIColor.black.withAlphaComponent(0.85)
+            content.preferredContentSize = CGSize(width: 100, height: 0.1)
+            content.view.backgroundColor = .clear
+            content.view.isOpaque = false
 
-            let label = UILabel()
-            label.textColor = .white
-            label.font = .monospacedDigitSystemFont(ofSize: 17, weight: .semibold)
-            label.numberOfLines = 2
-            label.textAlignment = .center
-            label.translatesAutoresizingMaskIntoConstraints = false
-            content.view.addSubview(label)
-            NSLayoutConstraint.activate([
-                label.leadingAnchor.constraint(equalTo: content.view.leadingAnchor, constant: 8),
-                label.trailingAnchor.constraint(equalTo: content.view.trailingAnchor, constant: -8),
-                label.centerYAnchor.constraint(equalTo: content.view.centerYAnchor)
-            ])
-            self.label = label
             contentController = content
 
             let source = AVPictureInPictureController.ContentSource(
@@ -44,6 +31,12 @@ final class PiPManager: NSObject, AVPictureInPictureControllerDelegate {
             controller = AVPictureInPictureController(contentSource: source)
             controller?.delegate = self
             controller?.requiresLinearPlayback = true
+            // Hide PiP controls via the private controlsStyle (same trick
+            // GlobalRefresh-PiP uses); harmless if unsupported.
+            let styleSelector = NSSelectorFromString("setControlsStyle:")
+            if let controller, controller.responds(to: styleSelector) {
+                controller.perform(styleSelector, with: NSNumber(value: 2))
+            }
             if #available(iOS 14.2, *) {
                 controller?.canStartPictureInPictureAutomaticallyFromInline = true
             }
@@ -56,6 +49,6 @@ final class PiPManager: NSObject, AVPictureInPictureControllerDelegate {
     }
 
     func update(down: String, up: String) {
-        label?.text = "↓ \(down)\n↑ \(up)"
+        // Window is hidden (0.1pt) and only used for keep-alive.
     }
 }

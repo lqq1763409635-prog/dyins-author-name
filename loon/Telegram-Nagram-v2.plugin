@@ -1,0 +1,14 @@
+#!name = Telegram重定向到Nagram
+#!desc = t.me短链在Nagram中打开（无远程脚本版）
+#!author = 傻妞
+#!loon_version = 3.5.1(978)
+
+[Rewrite]
+request if ${url} ~= /^https?:\/\/t\.me\/\+([A-Za-z0-9_-]+)/ as m then redirect(302, "nagram://join?invite=${m.1}")
+request if ${url} ~= /^https?:\/\/t\.me\/joinchat\/([A-Za-z0-9_-]+)/ as m then redirect(302, "nagram://join?invite=${m.1}")
+request if ${url} ~= /^https?:\/\/t\.me\/([A-Za-z][A-Za-z0-9_]{3,})\/([0-9]+)/ as m then redirect(302, "nagram://resolve?domain=${m.1}&post=${m.2}")
+request if ${url} ~= /^https?:\/\/t\.me\/([A-Za-z][A-Za-z0-9_]{3,})\?start=([A-Za-z0-9_-]+)/ as m then redirect(302, "nagram://resolve?domain=${m.1}&start=${m.2}")
+request if ${url} ~= /^https?:\/\/t\.me\/([A-Za-z][A-Za-z0-9_]{3,})/ as m then redirect(302, "nagram://resolve?domain=${m.1}")
+
+[MITM]
+hostname = t.me

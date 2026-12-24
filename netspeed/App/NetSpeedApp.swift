@@ -73,6 +73,10 @@ struct ContentView: View {
                 }
 
             Text("后台保活靠静音音频让系统不冻结 App，会费一点电。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal)
 
             if !diagText.isEmpty {
                 Text(diagText)
@@ -81,10 +85,6 @@ struct ContentView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
             }
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
         }
         .padding()
         .onAppear { startTimer() }

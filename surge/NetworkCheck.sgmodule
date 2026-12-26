@@ -1,0 +1,9 @@
+#!name=网络健康测试
+#!desc=Surge版：面板按钮触发测节点（脚本与Loon版同源，Surge脚本环境未实测）
+#!author=楚然老婆
+
+[Panel]
+NetworkCheck = title="网络健康测试", content="点刷新测当前节点", script-name=NetworkCheck, update-interval=-1
+
+[Script]
+NetworkCheck = type=generic, timeout=120, script-path=https://raw.githubusercontent.com/lqq1763409635-prog/dyins-author-name/main/loon/netcheck.js

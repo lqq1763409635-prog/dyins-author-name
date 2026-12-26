@@ -1,0 +1,15 @@
+#!name=京东金融去广告
+#!desc=只去开屏广告，保留底栏和金融业务
+#!author=楚然老婆
+
+[Rule]
+DOMAIN,bdsp-x.jd.com,REJECT
+DOMAIN,dsp-x.jd.com,REJECT
+
+[URL Rewrite]
+^https?:\/\/ms\.jr\.jd\.com\/gw\/generic\/aladdin\/(?:new)?na\/m\/getLoadingPicture - reject
+^https?:\/\/ms\.jr\.jd\.com\/gw\/generic\/app\/(?:new)?na\/m\/getLaunchImageList - reject
+^https?:\/\/m\.360buyimg\.com\/mobilecms\/s1125x2436_jfs\/ - reject
+
+[MITM]
+hostname = %APPEND% ms.jr.jd.com, m.360buyimg.com

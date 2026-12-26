@@ -1,0 +1,13 @@
+#!name=Telegram重定向到Nagram
+#!desc=t.me短链在Nagram中打开
+#!author=楚然老婆
+
+[URL Rewrite]
+^https?:\/\/t\.me\/\+([A-Za-z0-9_-]+) nagram://join?invite=$1 302
+^https?:\/\/t\.me\/joinchat\/([A-Za-z0-9_-]+) nagram://join?invite=$1 302
+^https?:\/\/t\.me\/([A-Za-z][A-Za-z0-9_]{3,})\/([0-9]+) nagram://resolve?domain=$1&post=$2 302
+^https?:\/\/t\.me\/([A-Za-z][A-Za-z0-9_]{3,})\?start=([A-Za-z0-9_-]+) nagram://resolve?domain=$1&start=$2 302
+^https?:\/\/t\.me\/([A-Za-z][A-Za-z0-9_]{3,}) nagram://resolve?domain=$1 302
+
+[MITM]
+hostname = %APPEND% t.me

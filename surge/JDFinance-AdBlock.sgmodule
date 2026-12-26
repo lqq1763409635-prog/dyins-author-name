@@ -7,9 +7,9 @@ DOMAIN,bdsp-x.jd.com,REJECT
 DOMAIN,dsp-x.jd.com,REJECT
 
 [URL Rewrite]
-^https?:\/\/ms\.jr\.jd\.com\/gw\/generic\/aladdin\/(?:new)?na\/m\/getLoadingPicture - reject
-^https?:\/\/ms\.jr\.jd\.com\/gw\/generic\/app\/(?:new)?na\/m\/getLaunchImageList - reject
-^https?:\/\/m\.360buyimg\.com\/mobilecms\/s1125x2436_jfs\/ - reject
+^https?:\/\/ms\.jr\.jd\.com\/gw\/generic\/aladdin\/(?:new)?na\/m\/getLoadingPicture - reject-200
+^https?:\/\/ms\.jr\.jd\.com\/gw\/generic\/app\/(?:new)?na\/m\/getLaunchImageList - reject-200
+^https?:\/\/m\.360buyimg\.com\/mobilecms\/s1125x2436_jfs\/ - reject-200
 
 [MITM]
 hostname = %APPEND% ms.jr.jd.com, m.360buyimg.com
